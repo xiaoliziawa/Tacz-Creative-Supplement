@@ -25,3 +25,10 @@ type = "required"
 versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+modId = "tacz"
+type = "required"
+versionRange = "[1.2.0-hotfix2,)"
+ordering = "AFTER"
+side = "BOTH"

@@ -67,7 +67,7 @@ neoForge {
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 dependencies {
-    implementation "curse.maven:tacz-1-21-1-1353462:8318179"
+    implementation "curse.maven:timeless-and-classics-zero-1028108:10115790"
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
