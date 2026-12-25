@@ -1,45 +1,53 @@
 package com.lirxowo.taczcreativesupplement.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import com.lirxowo.taczcreativesupplement.Taczcreativesupplement;
+import com.lirxowo.taczcreativesupplement.client.data.AttachmentPreview;
 import com.tacz.guns.client.gui.GunRefitScreen;
-import com.tacz.guns.client.gui.components.refit.IStackTooltip;
-import net.minecraft.client.gui.GuiGraphics;
+import com.tacz.guns.client.gui.components.refit.InventoryAttachmentSlot;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.entity.player.ItemTooltipEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 
-import javax.annotation.Nonnull;
-import java.util.function.Consumer;
+import java.util.List;
 
-public class CreativeAttachmentSlot extends Button implements IStackTooltip {
-    private final ItemStack displayItem;
+@Mod.EventBusSubscriber(modid = Taczcreativesupplement.MODID, value = Dist.CLIENT)
+public class CreativeAttachmentSlot extends InventoryAttachmentSlot {
+    private final AttachmentPreview preview;
+    private List<Component> changes;
 
-    public CreativeAttachmentSlot(int pX, int pY, ItemStack displayItem, Button.OnPress onPress) {
-        super(pX, pY, 18, 18, Component.empty(), onPress, DEFAULT_NARRATION);
-        this.displayItem = displayItem;
+    public CreativeAttachmentSlot(int x, int y, ItemStack item, Inventory inventory, AttachmentPreview preview, Button.OnPress onPress) {
+        super(x, y, item, inventory, onPress);
+        this.preview = preview;
     }
 
-    @Override
-    public void renderTooltip(Consumer<ItemStack> consumer) {
-        if (this.isHoveredOrFocused() && !displayItem.isEmpty()) {
-            consumer.accept(displayItem);
+    @SubscribeEvent
+    public static void onTooltip(ItemTooltipEvent event) {
+        if (!(event.getEntity() instanceof LocalPlayer) || !(Minecraft.getInstance().screen instanceof GunRefitScreen screen)) {
+            return;
+        }
+        ItemStack item = event.getItemStack();
+        var widgets = screen.children();
+        for (int i = 0; i < widgets.size(); i++) {
+            if (widgets.get(i) instanceof CreativeAttachmentSlot slot && slot.getItemStack() == item) {
+                slot.appendChanges(event.getToolTip());
+                return;
+            }
         }
     }
 
-    @Override
-    public void renderWidget(@Nonnull GuiGraphics graphics, int pMouseX, int pMouseY, float pPartialTick) {
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
-
-        int x = getX(), y = getY();
-        if (isHoveredOrFocused()) {
-            graphics.blit(GunRefitScreen.SLOT_TEXTURE, x, y, 0, 0, width, height, 18, 18);
-        } else {
-            graphics.blit(GunRefitScreen.SLOT_TEXTURE, x + 1, y + 1, 1, 1, width - 2, height - 2, 18, 18);
+    private void appendChanges(List<Component> tooltip) {
+        if (changes == null) {
+            changes = preview.compare(getItemStack());
         }
-        graphics.renderItem(displayItem, x + 1, y + 1);
-
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+        for (int i = 0; i < changes.size(); i++) {
+            tooltip.add(changes.get(i));
+        }
     }
 }

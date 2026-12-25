@@ -1,12 +1,15 @@
 package com.lirxowo.taczcreativesupplement.network;
 
 import com.lirxowo.taczcreativesupplement.config.TaczSupplementConfig;
+import com.tacz.guns.advancement.GunRefitTrigger;
+import com.tacz.guns.api.item.IAttachment;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.attachment.AttachmentType;
 import com.tacz.guns.api.item.builder.AttachmentItemBuilder;
 import com.tacz.guns.network.NetworkHandler;
 import com.tacz.guns.network.message.ServerMessageRefreshRefitScreen;
 import com.tacz.guns.resource.modifier.AttachmentPropertyManager;
+import com.tacz.guns.util.VirtualOemAttachment;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -49,22 +52,42 @@ public class CreativeRefitMessage {
                     return;
                 }
                 Inventory inventory = player.getInventory();
+                if (message.gunSlotIndex != inventory.selected) {
+                    return;
+                }
                 ItemStack gunItem = inventory.getItem(message.gunSlotIndex);
                 IGun iGun = IGun.getIGunOrNull(gunItem);
-                if (iGun == null) {
+                if (iGun == null || iGun.hasAttachmentLock(gunItem)) {
                     return;
                 }
                 ItemStack attachmentItem = AttachmentItemBuilder.create().setId(message.attachmentId).build();
-                if (iGun.allowAttachment(gunItem, attachmentItem)) {
-                    ItemStack oldAttachment = iGun.getAttachment(gunItem, message.attachmentType);
-                    iGun.installAttachment(gunItem, attachmentItem);
-                    AttachmentPropertyManager.postChangeEvent(player, gunItem);
-                    if (message.attachmentType == AttachmentType.EXTENDED_MAG) {
-                        iGun.dropAllAmmo(player, gunItem);
-                    }
-                    player.inventoryMenu.broadcastChanges();
-                    NetworkHandler.sendToClientPlayer(new ServerMessageRefreshRefitScreen(), player);
+                IAttachment iAttachment = IAttachment.getIAttachmentOrNull(attachmentItem);
+                if (iAttachment == null) {
+                    return;
                 }
+                AttachmentType attachmentType = iAttachment.getType(attachmentItem);
+                if (attachmentType == AttachmentType.NONE || attachmentType != message.attachmentType
+                        || !iGun.allowAttachmentType(gunItem, attachmentType) || !iGun.allowAttachment(gunItem, attachmentItem)) {
+                    return;
+                }
+                ItemStack oldAttachment = iGun.getAttachment(gunItem, attachmentType);
+                boolean returnOldAttachment = !oldAttachment.isEmpty() && !VirtualOemAttachment.isMarked(oldAttachment);
+                if (returnOldAttachment && inventory.getFreeSlot() == -1) {
+                    return;
+                }
+                VirtualOemAttachment.mark(attachmentItem);
+                ItemStack beforeRefit = gunItem.copy();
+                iGun.installAttachment(gunItem, attachmentItem);
+                GunRefitTrigger.INSTANCE.trigger(player, beforeRefit, gunItem);
+                if (returnOldAttachment) {
+                    inventory.add(oldAttachment);
+                }
+                AttachmentPropertyManager.postChangeEvent(player, gunItem);
+                if (attachmentType == AttachmentType.EXTENDED_MAG) {
+                    iGun.dropAllAmmo(player, gunItem);
+                }
+                player.inventoryMenu.broadcastChanges();
+                NetworkHandler.sendToClientPlayer(new ServerMessageRefreshRefitScreen(), player);
             });
         }
         context.setPacketHandled(true);

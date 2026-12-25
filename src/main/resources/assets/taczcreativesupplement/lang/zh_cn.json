@@ -11,5 +11,6 @@
   "screen.taczcreativesupplement.status.disabled": "功能已禁用",
   "screen.taczcreativesupplement.hint": "设置立即生效",
   "gui.taczcreativesupplement.back_to_packs": "返回模组包列表",
-  "gui.taczcreativesupplement.pack_tooltip": "%s（%d 个配件）"
+  "gui.taczcreativesupplement.pack_tooltip": "%s（%d 个配件）",
+  "gui.taczcreativesupplement.attachment_change": "%1$s  %2$s → %3$s"
 }
