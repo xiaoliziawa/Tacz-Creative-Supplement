@@ -3,6 +3,7 @@ package com.lirxowo.taczcreativesupplement.mixin;
 import com.lirxowo.taczcreativesupplement.client.CreativeAttachmentSlot;
 import com.lirxowo.taczcreativesupplement.client.data.AttachmentOrganizer;
 import com.lirxowo.taczcreativesupplement.client.data.AttachmentOrganizer.PackGroup;
+import com.lirxowo.taczcreativesupplement.client.data.AttachmentPreview;
 import com.lirxowo.taczcreativesupplement.client.screen.BackButton;
 import com.lirxowo.taczcreativesupplement.client.screen.PackSelectButton;
 import com.lirxowo.taczcreativesupplement.config.TaczSupplementConfig;
@@ -14,10 +15,13 @@ import com.tacz.guns.client.animation.screen.RefitTransform;
 import com.tacz.guns.client.gui.GunRefitScreen;
 import com.tacz.guns.client.gui.components.refit.RefitTurnPageButton;
 import com.tacz.guns.client.sound.SoundPlayManager;
+import com.tacz.guns.network.message.ClientMessageInstallVirtualAttachment;
 import com.tacz.guns.sound.SoundManager;
+import com.tacz.guns.util.VirtualOemAttachment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -62,17 +66,12 @@ public abstract class GunRefitScreenMixin extends Screen {
         if (!TaczSupplementConfig.isPlayerAllowed(mc.player.isCreative())) {
             return;
         }
-        ci.cancel();
-        taczCS$addCreativeAttachmentButtons();
-    }
-
-    @Unique
-    private void taczCS$addCreativeAttachmentButtons() {
-        var player = Minecraft.getInstance().player;
-        if (player == null) return;
-
         AttachmentType currentType = RefitTransform.getCurrentTransformType();
         if (currentType == AttachmentType.NONE) return;
+
+        ItemStack gunItem = mc.player.getMainHandItem();
+        IGun gun = IGun.getIGunOrNull(gunItem);
+        if (gun == null || gun.hasAttachmentLock(gunItem)) return;
 
         if (currentType != taczCS$lastType) {
             taczCS$lastType = currentType;
@@ -81,16 +80,12 @@ public abstract class GunRefitScreenMixin extends Screen {
             currentPage = 0;
         }
 
-        ItemStack gunItem = player.getMainHandItem();
-        IGun iGun = IGun.getIGunOrNull(gunItem);
-        if (iGun == null) return;
-        ResourceLocation gunId = iGun.getGunId(gunItem);
-
-        List<PackGroup> groups = AttachmentOrganizer.organize(gunId, currentType);
+        List<PackGroup> groups = AttachmentOrganizer.organize(gun, gunItem, currentType);
         if (groups.isEmpty()) return;
 
+        ci.cancel();
         if (groups.size() == 1) {
-            taczCS$showAttachmentList(groups.get(0), false);
+            taczCS$showAttachmentList(groups.get(0), false, gun, gunItem, currentType);
         } else if (taczCS$selectedNamespace != null) {
             PackGroup selected = null;
             for (PackGroup g : groups) {
@@ -100,7 +95,7 @@ public abstract class GunRefitScreenMixin extends Screen {
                 }
             }
             if (selected != null) {
-                taczCS$showAttachmentList(selected, true);
+                taczCS$showAttachmentList(selected, true, gun, gunItem, currentType);
             } else {
                 taczCS$selectedNamespace = null;
                 taczCS$showPackList(groups);
@@ -159,7 +154,7 @@ public abstract class GunRefitScreenMixin extends Screen {
     }
 
     @Unique
-    private void taczCS$showAttachmentList(PackGroup group, boolean showBack) {
+    private void taczCS$showAttachmentList(PackGroup group, boolean showBack, IGun gun, ItemStack gunItem, AttachmentType currentType) {
         var player = Minecraft.getInstance().player;
         if (player == null) return;
         Inventory inventory = player.getInventory();
@@ -186,15 +181,18 @@ public abstract class GunRefitScreenMixin extends Screen {
         }
 
         int pageStart = currentPage * slotsPerPage;
-        AttachmentType currentType = RefitTransform.getCurrentTransformType();
+        ResourceLocation gunId = gun.getGunId(gunItem);
+        AttachmentPreview preview = new AttachmentPreview(gun, gunItem, player.registryAccess());
         for (int i = pageStart; i < Math.min(pageStart + slotsPerPage, totalAttachments); i++) {
             ResourceLocation attachmentId = group.attachmentIds().get(i);
             ItemStack displayItem = AttachmentItemBuilder.create().setId(attachmentId).build();
             int currentY = startY + slotIndex * GunRefitScreen.SLOT_SIZE;
 
-            CreativeAttachmentSlot slot = new CreativeAttachmentSlot(startX, currentY, displayItem, b -> {
+            CreativeAttachmentSlot slot = new CreativeAttachmentSlot(startX, currentY, displayItem, inventory, preview, b -> {
                 SoundPlayManager.playerRefitSound(displayItem, player, SoundManager.INSTALL_SOUND);
-                CreativeRefitMessage message = new CreativeRefitMessage(attachmentId, inventory.selected, currentType);
+                CustomPacketPayload message = VirtualOemAttachment.shouldShowIcon(gunId, attachmentId, currentType)
+                        ? new ClientMessageInstallVirtualAttachment(inventory.selected, currentType, attachmentId)
+                        : new CreativeRefitMessage(attachmentId, inventory.selected, currentType);
                 PacketDistributor.sendToServer(message);
             });
             this.addRenderableWidget(slot);

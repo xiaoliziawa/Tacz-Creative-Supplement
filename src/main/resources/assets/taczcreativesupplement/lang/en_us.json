@@ -11,5 +11,6 @@
   "screen.taczcreativesupplement.status.disabled": "Feature is currently disabled",
   "screen.taczcreativesupplement.hint": "Changes take effect immediately",
   "gui.taczcreativesupplement.back_to_packs": "Back to Mod Packs",
-  "gui.taczcreativesupplement.pack_tooltip": "%s (%d)"
+  "gui.taczcreativesupplement.pack_tooltip": "%s (%d)",
+  "gui.taczcreativesupplement.attachment_change": "%1$s  %2$s → %3$s"
 }

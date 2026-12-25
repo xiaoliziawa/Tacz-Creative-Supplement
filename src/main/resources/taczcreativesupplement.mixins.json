@@ -3,10 +3,6 @@
   "minVersion": "0.8",
   "package": "com.lirxowo.taczcreativesupplement.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [
-    "ClientMessageUnloadAttachmentAccessor",
-    "ClientMessageUnloadAttachmentMixin"
-  ],
   "client": [
     "GunRefitScreenMixin"
   ],
